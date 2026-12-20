@@ -128,7 +128,7 @@ brew install poppler                 # pdftotext · pdffonts
 # Google Chrome 필요 (/Applications/Google Chrome.app). PDF를 headless로 생성
 ```
 
-폰트는 라이선스 결정 전까지 저장소에 넣지 않는다(8. 공개 범위의 라이선스 항목 참조). 아래 순서로 직접 만든다.
+폰트는 OFL 재배포 조건 검토 전까지 저장소에 넣지 않는다. 아래 순서로 직접 만든다.
 
 1. [Pretendard](https://github.com/orioncactus/pretendard) OTF(Regular, SemiBold, Bold)를 `~/Library/Fonts`에 설치
 2. `pip install fonttools cu2qu` 실행
@@ -193,4 +193,4 @@ samples/    가상 업체 입력 · 서술 · 보고서
     - K 상표·지식재산 보호: "브랜드 이름의 상표 등록을 검토했는가"
     - Q 성과측정·데이터 관리: "매출·재방문을 정기적으로 기록하는가"
 - 라이선스
-  - 미정. LICENSE 파일이 없으므로 저작권자의 허락 없이 재사용할 수 없음
+  - 코드는 MIT License를 따름(LICENSE 참조). 폰트는 포함하지 않음
