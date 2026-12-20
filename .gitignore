@@ -1,0 +1,25 @@
+# 비밀값 — API 키. 절대 커밋하지 않는다.
+.env
+.env.*
+!.env.example
+
+# 산출물·파싱 결과 — 실제 업체를 돌리면 개인정보가 들어간다
+out/
+data/
+
+# 실제 입력 원본과 실제 서술은 이 저장소에 두지 않는다 (공개판)
+/docs/
+/narrative/
+
+# 폰트 바이너리 — 라이선스 결정 전까지 저장소에 넣지 않는다 (README '폰트' 참고)
+assets/fonts/*.ttf
+assets/fonts/*.otf
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.idea/
+assets/fonts/*.txt
+!assets/fonts/.gitkeep

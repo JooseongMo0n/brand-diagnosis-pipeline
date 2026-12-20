@@ -1,0 +1,510 @@
+<meta charset="utf-8">
+<style>{% include 'styles.css' %}</style>
+
+{# ── 표지 ── #}
+<div class="cover">
+  <div class="block top">
+    <div class="prog">소상공인 브랜드 진단</div>
+    <h1>{{ name }}</h1>
+  </div>
+  <div class="block bot">
+    <h1>브랜드 진단 보고서</h1>
+    <div class="eyebrow">1회차 사전진단</div>
+    <div class="en-title">Brand Diagnosis Report</div>
+  </div>
+  <div class="facts">
+    <div class="f">
+      <div class="k">종합 성숙단계</div>
+      <div class="v">Lv.{{ score.maturity.level }} {{ score.maturity.name }}</div>
+    </div>
+    <div class="f">
+      <div class="k">종합 성숙도</div>
+      <div class="v">{{ score.overall.avg|sc }}<span class="u"> / 5.00</span></div>
+    </div>
+    <div class="f">
+      <div class="k">코칭 초점</div>
+      <div class="v">{{ score.maturity.focus_area_name }}</div>
+    </div>
+  </div>
+  <div class="issued">
+    진단 도구 : {{ tools|join(' · ') }}<br>
+    발행 {{ issued }}
+  </div>
+</div>
+
+{# ── 목차 ── #}
+<div class="toc">
+  <div class="toc-head">
+    <h2>목차</h2><span class="en label">Contents</span>
+  </div>
+  {% for key, sec in sections.items() %}
+  <div class="toc-row">
+    <span class="no">{{ '%02d'|format(sec.no) }}</span>
+    <span class="ti">{{ sec.title }}</span>
+    <span class="en">{{ sec.en }}</span>
+    <span class="pg">{% if toc_pages.get(key) %}{{ toc_pages[key] }}{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+
+{# 검수 안내는 보고서에 싣지 않는다. 3쪽 맨 위 '1 종합 요약' 바로 위에 주황
+   테두리로 들어가서, 업체 대표가 본문에서 처음 마주치는 문장이 '자동 판독 검수
+   필요'가 됐다. 유료 산출물의 첫인상이 파이프라인 내부 사정일 수 없다.
+   같은 내용은 조사자에게 세 곳으로 이미 간다 — 실행 로그, 끝맺음 표의 검수
+   건수, `data/_check/<업체>.md`. #}
+
+{# ── 1. 종합 요약 ── #}
+<section>
+  <div class="sec-head" id="sec-summary"><span class="no">{{ sections.summary.no }}</span><h2>{{ sections.summary.title }}</h2>
+    <span class="en label">{{ sections.summary.en }}</span></div>
+
+  {# 종합 결과 → 현재 단계 → 영역별 진단 순으로 읽히게 한다.
+     각 칸은 '수치(1순위) → 항목명(2순위) → 근거·보조(3순위)' 위계를 지킨다. #}
+  <div class="figures avoid-break">
+    <div class="f">
+      <div class="k">종합 성숙도</div>
+      <div class="v">{{ score.overall.avg|sc }}<span class="u">/ 5.00</span></div>
+      {# 문항 수를 '102'로 못 박지 않는다. 의도적 무응답(업체06 78/102)이나
+         복수표기로 판정을 못 한 문항(업체09 101/102)이 있으면 분모가
+         줄어드는데, 라벨만 102로 남으면 합계·만점과 어긋나 읽힌다. #}
+      <div class="d">{% if score.overall.n < 102 %}102문항 중 {{ score.overall.n }}문항 응답{% else %}102문항{% endif %} · {{ score.overall.total }} / {{ score.overall.max }}점</div>
+    </div>
+    <div class="f">
+      <div class="k">성숙단계</div>
+      <div class="v">Lv.{{ score.maturity.level }}<span class="stage">{{ score.maturity.name }}</span></div>
+      <div class="d"><span class="pill">코칭 초점 · {{ score.maturity.focus_area_name }}</span></div>
+    </div>
+    <div class="f areas">
+      <div class="k">영역별 평균</div>
+      {% for k in ['I','II','III'] %}
+      <div class="ar">
+        <span class="an">{{ score.areas[k].name|replace('브랜드 ','') }}</span>
+        <span class="av">{{ score.areas[k].avg|sc }}</span>
+        <span class="ab"><span style="width:{{ (score.areas[k].avg or 0)/5*100 }}%"></span></span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# 요약은 본문을 줄여 되풀이하는 자리가 아니라, 결론과 실행 방향만 짚고
+     본문으로 넘기는 자리다. 항목은 50개 업체 공통으로 고정한다. #}
+  {% if narr.executive_summary.headline is defined %}
+  <div class="brief">
+    <h5>핵심 진단</h5>
+    <p>{{ narr.executive_summary.headline }}</p>
+
+    <h5>강점</h5>
+    <p>{{ narr.executive_summary.strengths }}</p>
+
+    <h5>핵심 보완점</h5>
+    <p>{{ narr.executive_summary.gaps }}</p>
+
+    {% if narr.executive_summary.opportunity %}
+    <h5>{% if narr.context_analysis and narr.context_analysis.kind == 'market' %}시장 기회{% else %}사업 여건{% endif %}</h5>
+    <p>{{ narr.executive_summary.opportunity }}</p>
+    {% endif %}
+
+    <h5>우선 실행과제</h5>
+    <ul class="acts">
+      {% for a in narr.executive_summary.actions %}
+      <li><span class="n">{{ '①②③④⑤'[loop.index0] }}</span>{{ a }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  {# 구버전 서술(문자열) 호환 — 재생성 전까지 렌더가 깨지지 않게 한다 #}
+  {% for para in narr.executive_summary.split('\n\n') %}
+  <p class="lead{% if loop.first %} lead-first{% endif %}">{{ para }}</p>
+  {% endfor %}
+  {% endif %}
+
+  {# 항목–값 두 쌍이 한 행. 홀수로 끝나면 빈 칸을 채워 열 정렬을 유지한다. #}
+  <div class="avoid-break">
+    <div class="block-title">업체 개요</div>
+    <table class="spec">
+      <tbody>
+        {% for f in part1 %}
+        {% if loop.index0 % 2 == 0 %}<tr>{% endif %}
+          <th>{{ f.label }}</th><td{% if f.wrap %} class="wrap"{% endif %}>{{ f.value }}</td>
+        {% if loop.index0 % 2 == 1 %}</tr>{% elif loop.last %}<th></th><td></td></tr>{% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if sections.context %}
+{# ── 상권/사업 환경 — 진단의 전제가 되는 외부 조건. 점포는 상권을, 제조는 사업 조건을 다룬다 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-context"><span class="no">{{ sections.context.no }}</span><h2>{{ sections.context.title }}</h2>
+    <span class="en label">{{ sections.context.en }}</span></div>
+  <div class="ctx">
+    <h4>{{ narr.context_analysis.headline }}</h4>
+    {# 결론 → 근거 그림 → 해석 문단. 그림은 수치가 뽑힌 경우에만 붙는다. #}
+    {% if charts.market.age %}
+    <div class="chart avoid-break"><img src="{{ charts.market.age }}" alt="연령대별 유동인구·매출 대조">
+      <div class="read">{{ charts.market.age_read }}</div>
+      <div class="cap">연령대별 구성비(%){{ charts.market.region_note }}</div>
+    </div>
+    {% endif %}
+    {% if charts.market.time %}
+    <div class="chart avoid-break"><img src="{{ charts.market.time }}" alt="시간대별 유동인구·매출 대조">
+      <div class="read">{{ charts.market.time_read }}</div>
+      <div class="cap">시간대별 구성비(%){{ charts.market.region_note }}</div>
+    </div>
+    {% endif %}
+    {# 제목만 이어 읽어도 결론이 잡히도록 문단마다 제목을 단다.
+       구버전 서술(detail 한 덩어리)도 재생성 전까지 그대로 실린다. #}
+    {% if narr.context_analysis.points %}
+    {% for pt in narr.context_analysis.points %}
+    <div class="pt avoid-break">
+      <h5>{{ pt.title }}</h5>
+      <p>{{ pt.body }}</p>
+    </div>
+    {% endfor %}
+    {% elif narr.context_analysis.detail %}
+    {% for para in narr.context_analysis.detail.split('\n\n') %}
+    <p>{{ para }}</p>
+    {% endfor %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if sections.assets %}
+{# ── 2. 브랜드 자산 현황 (짧은 표이므로 3. 정량 진단 앞머리와 한 면에 묶는다) ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-assets"><span class="no">{{ sections.assets.no }}</span><h2>{{ sections.assets.title }}</h2>
+    <span class="en label">{{ sections.assets.en }}</span></div>
+  {# 결론 한 줄 → 수치 → 보유 자산 → 미보유 목록.
+     '없음' 여덟 줄을 세우는 대신 보유한 것을 앞에 세운다. #}
+  <h4 class="verdict-lead">{{ av.verdict }}</h4>
+
+  <div class="figures two avoid-break">
+    <div class="f">
+      <div class="k">보유 자산</div>
+      <div class="v">{{ av.n_owned }}<span class="u">/ {{ av.n }}종</span></div>
+      <div class="d">설문 PART2 자기응답 기준</div>
+    </div>
+    <div class="f">
+      <div class="k">평균 활용도</div>
+      <div class="v">{% if av.avg %}{{ av.avg|sc }}<span class="u">/ 5.00</span>{% else %}–{% endif %}</div>
+      <div class="d">보유한 자산을 실제로 쓰고 있는 정도</div>
+    </div>
+  </div>
+
+  {% if av.owned %}
+  <div class="block-title">보유 자산별 활용도</div>
+  <table class="avoid-break">
+    <thead><tr>
+      <th style="width:56%">브랜드 자산</th>
+      <th style="width:44%">활용도 (5점)</th>
+    </tr></thead>
+    <tbody>
+      {% for a in av.owned %}
+      <tr>
+        <td>{{ a.asset }}</td>
+        <td>
+          {% if a.usage %}
+          <span class="use">
+            <span class="bar"><span style="width:{{ a.usage/5*100 }}%"></span></span>
+            <span class="n">{{ a.usage|sc }}</span>
+          </span>
+          {% else %}<span class="g-mid">–</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if av.missing %}
+  <div class="block-title">아직 마련되지 않은 자산 · {{ av.missing|length }}종</div>
+  <ul class="missing">
+    {% for a in av.missing %}<li>{{ a.asset }}</li>{% endfor %}
+  </ul>
+  <p class="sub-note"><small>이후 코칭에서 우선 구축 대상으로 검토한다.</small></p>
+  {% endif %}
+</section>
+
+{% endif %}
+
+{# ── 3. 정량 진단 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-quant"><span class="no">{{ sections.quant.no }}</span><h2>{{ sections.quant.title }}</h2>
+    <span class="en label">{{ sections.quant.en }}</span></div>
+
+  {# 영역 평균은 그림으로만 보인다. 영역명·부제·평균을 다시 표로 세우면
+     같은 값을 두 번 말하게 되므로, 그 몫은 아래 차원별 표의 그룹 행이 맡는다. #}
+  <div class="avoid-break">
+    <div class="chart"><img src="{{ charts.area_bar }}" style="max-width:76%" alt="영역별 균형도"></div>
+    <div class="read">{{ reads.area }}</div>
+    <div class="cap">3대 영역 평균 (5.00 만점)</div>
+  </div>
+
+  {# 축 이름은 그림 안이 아니라 옆에 둔다. 축에 직접 적으면 '콘텐츠·마케팅
+     커뮤니케이션' 같은 이름이 좌우 폭을 다 먹고 도형만 작아진다(charts.radar_chart).
+     코드만 남기면 도형은 살지만 K가 무엇인지 보려고 아래 표까지 눈이 내려가야 했다.
+     그림 옆은 어차피 비어 있던 자리이므로, 대조표를 여기 두면 세로 지면을
+     한 줄도 더 쓰지 않으면서 그림만 보고 축을 읽을 수 있다. #}
+  <div class="avoid-break">
+    <div class="block-title">차원별 성숙도 · 17개 차원</div>
+    {# 대조표가 왼쪽이다. 읽는 순서가 '이름 → 그림'이고, 목록의 왼쪽 끝이
+       본문 단의 왼쪽 끝과 맞아 지면의 기준선이 하나로 유지된다. #}
+    <div class="radar-row">
+      <div class="radar-key">
+        {% for grp in area_rows %}{% for d in grp.dims %}
+        <div><b>{{ d.code }}</b><span>{{ d.name }}</span></div>
+        {% endfor %}{% endfor %}
+      </div>
+      <div class="chart"><img src="{{ charts.radar }}" alt="차원별 레이더"></div>
+    </div>
+    <div class="read">{{ reads.radar }}</div>
+    <div class="cap">점선 = 전체 평균 {{ score.overall.avg|sc }}</div>
+  </div>
+
+  {# 영역이 바뀌는 자리에 그룹 행을 넣는다. 왼쪽 여백의 작은 Ⅰ Ⅱ Ⅲ 마크만으로는
+     17행이 한 덩어리로 읽혔다. 영역명·부제·평균이 여기로 들어온다. #}
+  {# 영역마다 tbody를 나눈다 — tbody 단위로 개면을 막아 'K 한 행만 다음 장'
+     같은 조각이 생기지 않게 한다. 넘어갈 때는 영역 통째로 넘어간다. #}
+  <div class="block-title">차원별 점수</div>
+  <table class="dimtbl">
+    <thead><tr>
+      <th>차원</th>
+      <th class="num" style="width:9%">합계</th>
+      <th class="num" style="width:11%">평균</th>
+      <th style="width:28%">수준</th>
+    </tr></thead>
+    {% for grp in area_rows %}
+    <tbody>
+      <tr class="grp">
+        <td colspan="2">{{ grp.area.no }}. {{ grp.area.name }}
+          <span class="sub">{{ grp.area.desc }}</span></td>
+        <td class="num">{{ grp.area.avg|sc }}</td>
+        <td></td>
+      </tr>
+      {% for d in grp.dims %}
+      <tr>
+        <td class="dim-name">{{ d.code }}. {{ d.name }}</td>
+        {# 6문항이 다 판정된 차원만 30점 만점이다. 덜 판정된 차원의 합계를
+           맨숫자로 두면 옆 행과 같은 잣대로 읽혀 실제보다 낮아 보인다
+           (업체09 A는 5문항이라 17/25인데 26/30 옆에 17만 놓였다). #}
+        <td class="num tot">{{ d.total }}{% if d.n and d.n < 6 %}<span class="sub">/{{ d.n * 5 }}</span>{% endif %}</td>
+        <td class="num avg">{{ d.avg|sc }}</td>
+        {# 판정 라벨을 막대 아래가 아니라 옆에 둔다. 아래에 두면 그 행만 높아져
+           표 전체의 행 높이가 어긋난다. 라벨 칸은 폭을 고정해 막대의 시작점과
+           끝점이 모든 행에서 같은 자리에 오게 한다. #}
+        <td class="lvl">
+          <span class="lvlbox">
+            <span class="bar {% if d.grade=='약점' %}w{% endif %}">
+              <span style="width:{{ (d.avg or 0)/5*100 }}%"></span></span>
+            <span class="tag {% if d.grade=='강점' %}g-strong{% elif d.grade=='약점' %}g-weak{% endif %}">{% if d.grade != '보통' %}{{ d.grade }}{% endif %}</span>
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  <p class="sub-note"><small>차원별 6문항 · 30점 만점. 막대 위 눈금은 <b>약점 기준 2.50</b>이며,
+    눈금에 미치지 못하는 차원은 주황 막대로 구분한다. 강점은 4.00 이상이다.</small></p>
+
+  {# 강제 개면은 앞 면을 3분의 2쯤 비워 버린다. 항목은 그대로 흐르게 두되
+     .prio 자체가 쪼개지지 않게 해서, 넘어간 면에도 번호·차원 배지가 함께 간다. #}
+  <div class="block-title">우선 개선영역</div>
+  {% for p in narr.priority_improvements %}
+  <div class="prio">
+    <div class="n">{{ '%02d'|format(loop.index) }}</div>
+    <div>
+      <h4><span class="dim">{{ p.dim }}</span>{{ p.title }}</h4>
+      <dl>
+        <dt>진단</dt><dd>{{ p.why }}</dd>
+        <dt>실행 제언</dt><dd>{{ p.action }}</dd>
+      </dl>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+{# ── 4. 성숙단계 판정 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-maturity"><span class="no">{{ sections.maturity.no }}</span><h2>{{ sections.maturity.title }}</h2>
+    <span class="en label">{{ sections.maturity.en }}</span></div>
+  <p>브랜드 성숙은 <b>전략(Ⅰ) → 생성(Ⅱ) → 실행(Ⅲ)</b> 순으로 축적된다는 전제하에,
+    가장 기초가 되는 취약 영역이 현재 단계를 결정한다.
+    <b>{{ name }}</b>{{ name | eun }} <b>Lv.{{ score.maturity.level }} {{ score.maturity.name }}</b> 단계에 해당한다.</p>
+  <table class="avoid-break">
+    <thead><tr>
+      <th style="width:19%">단계</th><th style="width:16%">취약·초점 영역</th>
+      <th>브랜드 인식 수준</th><th style="width:25%">코칭 초점</th>
+    </tr></thead>
+    <tbody>
+      {% for m in maturity_table %}
+      <tr class="{{ 'cur' if m.current else '' }}">
+        <td>Lv.{{ m.level }} {{ m.name }}{% if m.current %} ◀ 현재{% endif %}</td>
+        <td>{{ m.focus }}</td><td>{{ m.awareness }}</td><td>{{ m.coaching }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# 판정 근거는 판정 옆에 둔다. 1장에 있으면 종합 요약과 같은 말을 두 번 하게 된다 #}
+  {% if narr.overall_maturity.headline %}
+  <div class="note avoid-break">
+    <h4>{{ narr.overall_maturity.headline }}</h4>
+    {% for para in narr.overall_maturity.detail.split('\n\n') %}
+    <p{% if loop.last %} style="margin-bottom:0"{% endif %}>{{ para }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if sections.qual %}
+{# ── 5. 정성 진단 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-qual"><span class="no">{{ sections.qual.no }}</span><h2>{{ sections.qual.title }}</h2>
+    <span class="en label">{{ sections.qual.en }}</span></div>
+
+  {% for k in ['I','II','III'] %}
+  <div class="area-item">
+    <div class="hd">
+      <h4>{{ score.areas[k].no }}. {{ score.areas[k].name }}</h4>
+      <span class="sc">{{ score.areas[k].avg|sc }}</span>
+    </div>
+    {# 판정을 한 줄로 먼저 못박고 근거를 잇는다. 제목만 훑어도 세 영역의
+       진단이 잡히도록 — 독자가 본문을 끝까지 읽지 않는다는 전제다. #}
+    {% if narr.area_analysis[k].headline %}
+    <h5 class="verdict">{{ narr.area_analysis[k].headline }}</h5>
+    {% endif %}
+    <p>{{ narr.area_analysis[k].summary }}</p>
+    <div class="sw">
+      <div class="s"><h5>강점</h5>
+        <ul class="tight">{% for s in narr.area_analysis[k].strengths %}<li>{{ s }}</li>{% endfor %}</ul>
+      </div>
+      <div class="w"><h5>보완점</h5>
+        <ul class="tight">{% for w in narr.area_analysis[k].weaknesses %}<li>{{ w }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="block-title">정량–정성 Gap 매트릭스 · {{ gap_rows|length }}개 차원</div>
+  <p class="sub-note"><small>설문 점수와 인터뷰에서 관찰된 실제 수준을 비교해 반영 우선순위를 도출한다.</small></p>
+  {# 우선순위를 맨 앞에 두고 높은 것부터 세운다(정렬은 render.py).
+     맨 뒤 열에 두면 '무엇부터 손대는가'를 보려고 해석 문단을 가로질러야 했다.
+     표는 통째로 묶지 않는다 — 아홉 행을 한 면에 밀어 넣으려다 앞 면을
+     3분의 2 비우는 것보다, 행 단위로 흘려보내는 편이 지면이 덜 든다.
+     넘어간 면에는 머리글이 자동으로 다시 붙는다. #}
+  <table class="gaptbl">
+    <thead><tr>
+      <th style="width:9%">우선순위</th><th style="width:19%">차원</th>
+      <th class="num" style="width:7%">설문</th><th class="num" style="width:7%">관찰</th>
+      <th style="width:13%">Gap 유형</th><th style="width:45%">해석</th>
+    </tr></thead>
+    <tbody>
+      {% for g in gap_rows %}
+      <tr>
+        <td class="{% if g.priority == '높음' %}pr-hi{% endif %}">{{ g.priority }}</td>
+        <td>{{ g.dim }}. {{ g.dim_name }}</td>
+        <td class="num">{{ g.score|sc }}</td>
+        <td class="num{% if g.observed == '하' %} g-weak{% endif %}">{{ g.observed }}</td>
+        <td>{{ g.gap_type }}</td>
+        <td>{{ g.interpretation }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="block-title">인터뷰 핵심 응답</div>
+  {% set keymap = [('1-1','창업 계기'),('4-1','핵심 강점'),('4-3','기억에 남는 반응'),
+                   ('3-2','핵심 타겟 고객'),('2-4','3년 후 목표'),('5-2','가장 큰 어려움')] %}
+  <div class="quotes">
+    {% for qno, lab in keymap %}
+      {% if interview.responses and qno in interview.responses and interview.responses[qno].answer %}
+      <div class="quote">
+        <div class="q-lab">{{ lab }}</div>
+        {# 230자는 답변이 짧은 업체에는 넉넉하지만 긴 업체에서는 여섯 인용이
+           두 면으로 갈려 뒤 면을 거의 비운다. 게다가 killwords=true라 어절
+           한가운데를 끊었다('먼저 떠올…'). 자수를 줄이고 어절 경계에서 끊는다.
+           여기는 원문을 다 싣는 자리가 아니라 대표의 목소리를 들려주는 자리다. #}
+        <div class="q-body">{{ interview.responses[qno].answer|truncate(165, false, '…') }}</div>
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+{% endif %}
+
+{% if sections.journey %}
+{# ── 6. 고객여정 분석 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-journey"><span class="no">{{ sections.journey.no }}</span><h2>{{ sections.journey.title }}</h2>
+    <span class="en label">{{ sections.journey.en }}</span></div>
+  {# 서술과 그림의 짝짓기는 render.py가 맡는다 — 이름이 어긋나도 순서로 잇는다 #}
+  {% for b in journey_blocks %}
+  {% set ins = b.ins %}{% set chart = b.chart %}
+  <div class="jrny">
+    <div class="nm">{{ ins.journey }}</div>
+    {% if chart and chart.img %}
+    <div class="chart"><img src="{{ chart.img }}" style="max-width:74%"></div>
+    <div class="read">{{ chart.read }}</div>
+    {# 가로축 번호와 단계 이름의 대조표. 축에 이름을 눕혀 적으면 겹친다 #}
+    <div class="cap steps">{{ chart.steps }}</div>
+    {% elif chart and chart.stages %}
+    {# 감정이 산정되지 않은 여정. 빈 격자도 사유 문장도 싣지 않고, 곡선이 보여
+       주던 근거를 원본의 구간 내용으로 대신한다. 사유를 적지 않는 이유는
+       charts.py 의 같은 자리에 적어 두었다 #}
+    {% if chart.stages %}
+    <table class="jstage">
+      <thead><tr>
+        <th>구간</th><th>고객 행동</th><th>접점</th><th>불편 · 격차</th>
+      </tr></thead>
+      <tbody>
+      {% for st in chart.stages %}
+      <tr>
+        <td class="ph">{{ st.phase or loop.index }}</td>
+        <td>{{ st.action | nl2br }}</td>
+        <td>{{ st.touchpoint | nl2br }}</td>
+        <td>{{ st.pain | nl2br }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+    <dl>
+      <dt>감정 흐름</dt><dd>{{ ins.low_points }}</dd>
+      <dt>불편 · 격차</dt><dd>{{ ins.pains }}</dd>
+      <dt>개선 제언</dt><dd>{{ ins.recommendation }}</dd>
+    </dl>
+  </div>
+  {% endfor %}
+</section>
+
+{% endif %}
+
+{# ── 7. 종합 제언 ── #}
+<section class="page-break">
+  <div class="sec-head" id="sec-closing"><span class="no">{{ sections.closing.no }}</span><h2>{{ sections.closing.title }}</h2>
+    <span class="en label">{{ sections.closing.en }}</span></div>
+  {% if narr.closing is string %}
+  {# 구버전 서술(문단 문자열) — 재생성 전까지 그대로 싣는다 #}
+  {% for para in narr.closing.split('\n\n') %}
+  <p class="lead{% if loop.first %} lead-first{% endif %}">{{ para }}</p>
+  {% endfor %}
+  {% else %}
+  {# 세 제목이 '무엇을 확보했는가 → 무엇부터 착수하는가 → 그 다음은' 순으로 읽힌다 #}
+  {% for pt in narr.closing %}
+  <div class="pt avoid-break">
+    <h5>{{ pt.title }}</h5>
+    <p>{{ pt.body }}</p>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <div class="colophon">
+    소상공인 브랜드 진단 보고서 — {{ name }} · 발행 {{ issued }}<br>
+    본 보고서는 1회차 사전진단({{ tools|join(' · ') }}) 응답을 종합해 작성되었다.
+  </div>
+</section>

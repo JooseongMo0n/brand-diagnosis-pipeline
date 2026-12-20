@@ -1,0 +1,14 @@
+# 소상공인 브랜드 진단 보고서 생성 프로그램 의존성
+python-docx>=1.1.0    # .docx 파싱
+jinja2>=3.1.0         # HTML 템플릿
+matplotlib>=3.7.0     # 레이더/막대/감정곡선 차트
+
+# PDF 변환은 아래 중 하나면 됨(둘 다 선택):
+#  - Google Chrome (기본): 별도 설치 불필요. render.py가 headless로 호출.
+#  - weasyprint (선택): pip install weasyprint + macOS는 `brew install pango`
+# weasyprint>=60.0
+
+openpyxl              # 업체_리스트.xlsx
+pypdf                 # 쪽번호 스탬프
+reportlab             # 쪽번호 스탬프
+pillow                # docx 안 화면 캡처 추출. 없으면 이미지 기능만 조용히 꺼진다
